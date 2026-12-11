@@ -1,6 +1,6 @@
 # Progress
 
-Current step: 1.2
+Current step: 1.4
 Last working commit:
 
 ## Done
@@ -17,10 +17,16 @@ Last working commit:
 - Added a PostgreSQL persistence test covering save/read operations for all six entities.
 - Ran the complete Maven suite: 11 tests, 0 failures, 0 errors.
 - Verified Flyway migration v1, Hibernate validation, the `/actuator/health` endpoint, and the two partial indexes.
+- Implemented the Step 1.3 workflow and run REST APIs in the `api` package.
+- Added workflow definition validation, per-name version increments, transactional run/task/dependency/event initialization, run listing, and run details.
+- Added PostgreSQL-backed API integration tests for valid/cyclic workflow creation, versioning, initial run state and events, run payloads, and not-found responses.
+- Ran the complete Maven suite against PostgreSQL: 14 tests, 0 failures, 0 errors.
+- Documented Step 1.3 in `docs/STEP_1_3.md`.
 
 ## In progress (file and what is left)
 
-- Step 1.2 implementation and verification are complete; ready for review and commit.
+- Step 1.3 implementation and verification are complete; ready for review and commit.
+- Step 1.4 has not started.
 
 ## Known bugs
 
@@ -33,10 +39,12 @@ Last working commit:
 - Use a configurable handler-name set with the four guide handlers as the default.
 - Keep Step 1.2 limited to Flyway, JPA entities, Spring Data repositories, configuration, and persistence verification.
 - Use `Instant` for `timestamptz` columns and `@JdbcTypeCode(SqlTypes.JSON)` for `jsonb` columns.
+- Keep Step 1.3 confined to API creation and initial run-state persistence; do not add handlers or execution scheduling before Step 1.4.
+- Use the Jackson 3 `tools.jackson` API supplied by the configured Spring Boot version when converting workflow definitions to and from the persisted JSON spec.
 
 ## Next task
 
-- Commit the working migration and persistence layer, then begin Step 1.3 REST APIs.
+- Commit the working API layer and documentation, then begin Step 1.4: add the handler interface and `log` and `sleep` handlers.
 
 Milestones:
 - Step 0: project runs and connects to the database
