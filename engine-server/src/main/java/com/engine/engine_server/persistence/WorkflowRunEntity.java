@@ -2,6 +2,8 @@ package com.engine.engine_server.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -11,6 +13,7 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.util.UUID;
+import com.engine.engine_server.engine.RunStatus;
 
 @Entity
 @Table(name = "workflow_run")
@@ -24,8 +27,9 @@ public class WorkflowRunEntity {
     @JoinColumn(name = "definition_id", nullable = false)
     private WorkflowDefinitionEntity definition;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "text")
-    private String status;
+    private RunStatus status;
 
     @Column(name = "created_at", nullable = false, columnDefinition = "timestamptz")
     private Instant createdAt;
@@ -59,11 +63,11 @@ public class WorkflowRunEntity {
         this.definition = definition;
     }
 
-    public String getStatus() {
+    public RunStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(RunStatus status) {
         this.status = status;
     }
 

@@ -44,6 +44,19 @@ class GraphValidatorTests {
 	}
 
 	@Test
+	void rejectsBlankNamesKeysAndHandlers() {
+		assertValidationMessage(
+				new WorkflowDefinition(" ", List.of(new WorkflowStep("a", "log"))),
+				"Workflow name must not be blank");
+		assertValidationMessage(
+				new WorkflowDefinition("blank-key", List.of(new WorkflowStep(" ", "log"))),
+				"Step key must not be blank");
+		assertValidationMessage(
+				new WorkflowDefinition("blank-handler", List.of(new WorkflowStep("a", " "))),
+				"Handler must not be blank");
+	}
+
+	@Test
 	void rejectsDirectSelfDependency() {
 		WorkflowDefinition definition = new WorkflowDefinition("self-cycle", List.of(
 				new WorkflowStep("a", "log", List.of("a"))));

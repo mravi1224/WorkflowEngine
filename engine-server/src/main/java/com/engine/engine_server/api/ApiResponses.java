@@ -37,7 +37,9 @@ public final class ApiResponses {
             String stepKey,
             String handler,
             String status,
-            List<String> dependencies) {
+            List<String> dependencies,
+            int attempt,
+            String lastError) {
         public TaskResponse {
             dependencies = List.copyOf(dependencies);
         }

@@ -32,6 +32,9 @@ public class GraphValidator {
 		if (definition == null) {
 			throw new InvalidWorkflowException("Workflow definition must not be null");
 		}
+		if (definition.name() == null || definition.name().isBlank()) {
+			throw new InvalidWorkflowException("Workflow name must not be blank");
+		}
 
 		List<WorkflowStep> steps = definition.steps();
 		if (steps == null || steps.isEmpty()) {

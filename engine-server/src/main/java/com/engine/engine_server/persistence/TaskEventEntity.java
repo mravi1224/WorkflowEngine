@@ -2,6 +2,8 @@ package com.engine.engine_server.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -13,6 +15,7 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import com.engine.engine_server.engine.EventType;
 
 @Entity
 @Table(name = "task_event")
@@ -28,8 +31,9 @@ public class TaskEventEntity {
     @Column(name = "task_id", columnDefinition = "uuid")
     private UUID taskId;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "text")
-    private String type;
+    private EventType type;
 
     @Column
     private Integer attempt;
@@ -72,11 +76,11 @@ public class TaskEventEntity {
         this.taskId = taskId;
     }
 
-    public String getType() {
+    public EventType getType() {
         return type;
     }
 
-    public void setType(String type) {
+    public void setType(EventType type) {
         this.type = type;
     }
 

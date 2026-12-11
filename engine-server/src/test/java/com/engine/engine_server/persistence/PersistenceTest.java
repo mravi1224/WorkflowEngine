@@ -6,6 +6,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import com.engine.engine_server.engine.RunStatus;
+import com.engine.engine_server.engine.TaskStatus;
+import com.engine.engine_server.engine.EventType;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,7 +44,7 @@ class PersistenceTest {
 
         WorkflowRunEntity run = new WorkflowRunEntity();
         run.setDefinition(definition);
-        run.setStatus("RUNNING");
+        run.setStatus(RunStatus.RUNNING);
         workflowRunRepository.saveAndFlush(run);
 
         TaskRunEntity task = new TaskRunEntity();
@@ -49,7 +52,7 @@ class PersistenceTest {
         task.setStepKey("step");
         task.setHandler("log");
         task.setInput(Map.of("message", "hello"));
-        task.setStatus("READY");
+        task.setStatus(TaskStatus.READY);
         taskRunRepository.saveAndFlush(task);
 
         TaskDependencyEntity dependency = new TaskDependencyEntity();
@@ -60,7 +63,7 @@ class PersistenceTest {
         TaskEventEntity event = new TaskEventEntity();
         event.setRunId(run.getId());
         event.setTaskId(task.getId());
-        event.setType("TASK_CLAIMED");
+        event.setType(EventType.TASK_CLAIMED);
         event.setPayload(Map.of("attempt", 1));
         taskEventRepository.saveAndFlush(event);
 

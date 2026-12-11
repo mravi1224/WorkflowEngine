@@ -1,7 +1,7 @@
 # Progress
 
-Current step: 1.4
-Last working commit:
+Current step: Step 1 complete. Next is Step 2, which has not started.
+Last working commit: 42b147c
 
 ## Done
 
@@ -22,16 +22,21 @@ Last working commit:
 - Added PostgreSQL-backed API integration tests for valid/cyclic workflow creation, versioning, initial run state and events, run payloads, and not-found responses.
 - Ran the complete Maven suite against PostgreSQL: 14 tests, 0 failures, 0 errors.
 - Documented Step 1.3 in `docs/STEP_1_3.md`.
+- Implemented Step 1.4 handlers, single-process execution, scheduling, enum-backed states, and additive task response fields.
+- Ran the complete Maven suite: 23 tests, 0 failures, 0 errors.
 
 ## In progress (file and what is left)
 
-- Step 1.3 implementation and verification are complete; ready for review and commit.
-- Step 1.4 has not started.
+- None. Step 1.4 is complete.
 
 ## Known bugs
 
 - The repository Maven wrapper is incomplete because `.mvn/wrapper/maven-wrapper.properties` is absent; system Maven was used successfully for verification.
 - `docs/GUIDE.md` is absent; the guide source of truth currently remains at repository root `GUIDE.md`.
+- A task left RUNNING by a crash stays RUNNING until the Step 3 reaper.
+- `timeout_seconds` is not enforced.
+- There are no retries or backoff.
+- There are no leases or heartbeats.
 
 ## Decisions made and why
 
@@ -41,14 +46,21 @@ Last working commit:
 - Use `Instant` for `timestamptz` columns and `@JdbcTypeCode(SqlTypes.JSON)` for `jsonb` columns.
 - Keep Step 1.3 confined to API creation and initial run-state persistence; do not add handlers or execution scheduling before Step 1.4.
 - Use the Jackson 3 `tools.jackson` API supplied by the configured Spring Boot version when converting workflow definitions to and from the persisted JSON spec.
+- Use string-backed enums for task, run and event states to preserve stored text values while adding Java type safety.
+- Reject empty step lists and blank workflow names, step keys or handlers.
+- Validate submitted handlers against `HandlerRegistry` after graph validation.
+- Keep the claim process-local and use pessimistic run locking because exactly one process is supported in Step 1.4.
+- Use temporary fail-fast failure handling because retries are deferred to Step 3.
+- Add `attempt` and `lastError` to task run detail responses as requested additive API fields.
+- Disable the scheduler in test configuration and enable it by default for application execution.
 
 ## Next task
 
-- Commit the working API layer and documentation, then begin Step 1.4: add the handler interface and `log` and `sleep` handlers.
+- Step 2: split the application into `api` and `worker` profiles; replace `TaskExecutor.claimNext` with a SKIP LOCKED claim; add leases and heartbeats; extend the run completion transaction with owner and attempt checks; run three workers against 100 tasks. The Step 1.4 `TaskExecutor`, `RunProgression`, `TaskEventEntity`, `TaskRunEntity`, and `WorkflowRunEntity` classes remain the extension points.
 
 Milestones:
-- Step 0: project runs and connects to the database
-- Step 1: single-process engine passes its check
+- [x] Step 0: project runs and connects to the database
+- [x] Step 1: single-process engine passes its check
 - Step 2: three workers pass the 100-task test
 - Step 3: all failure cases pass
 - Step 4: deployed with demo and README

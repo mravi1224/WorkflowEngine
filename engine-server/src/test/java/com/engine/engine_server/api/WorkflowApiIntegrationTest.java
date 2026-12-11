@@ -24,6 +24,9 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.UUID;
+import com.engine.engine_server.engine.RunStatus;
+import com.engine.engine_server.engine.TaskStatus;
+import com.engine.engine_server.engine.EventType;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -102,13 +105,13 @@ class WorkflowApiIntegrationTest {
                 .containsExactly("email", "payment", "stock");
         assertThat(tasks).filteredOn(task -> List.of("stock", "payment").contains(task.getStepKey()))
                 .allSatisfy(task -> {
-                    assertThat(task.getStatus()).isEqualTo("READY");
+                    assertThat(task.getStatus()).isEqualTo(TaskStatus.READY);
                     assertThat(task.getNextRunAt()).isNotNull();
                 });
         assertThat(tasks).filteredOn(task -> task.getStepKey().equals("email"))
                 .singleElement()
                 .extracting(TaskRunEntity::getStatus)
-                .isEqualTo("PENDING");
+                .isEqualTo(TaskStatus.PENDING);
 
         List<TaskDependencyEntity> dependencies = dependencyRepository.findAllByRunId(runId);
         assertThat(dependencies)
@@ -118,11 +121,11 @@ class WorkflowApiIntegrationTest {
 
         List<TaskEventEntity> events = eventRepository.findAllByRunIdOrderByIdAsc(runId);
         assertThat(events).extracting(TaskEventEntity::getType)
-                .containsExactly("RUN_STARTED", "TASK_READY", "TASK_READY");
+                .containsExactly(EventType.RUN_STARTED, EventType.TASK_READY, EventType.TASK_READY);
         assertThat(events.get(0).getTaskId()).isNull();
         assertThat(events.subList(1, 3)).extracting(TaskEventEntity::getTaskId)
                 .containsExactlyInAnyOrderElementsOf(tasks.stream()
-                        .filter(task -> task.getStatus().equals("READY"))
+                        .filter(task -> task.getStatus().equals(TaskStatus.READY))
                         .map(TaskRunEntity::getId)
                         .toList());
     }
@@ -146,7 +149,7 @@ class WorkflowApiIntegrationTest {
                 .anySatisfy(run -> {
                     assertThat(run.id()).isEqualTo(runId);
                     assertThat(run.definitionId()).isEqualTo(definitionId);
-                    assertThat(run.status()).isEqualTo("RUNNING");
+                    assertThat(run.status()).isEqualTo(RunStatus.RUNNING.name());
                     assertThat(run.createdAt()).isNotNull();
                     assertThat(run.finishedAt()).isNull();
                 });
@@ -159,6 +162,7 @@ class WorkflowApiIntegrationTest {
                 .andExpect(jsonPath("$.tasks.length()").value(3))
                 .andExpect(jsonPath("$.tasks[0].stepKey").value("email"))
                 .andExpect(jsonPath("$.tasks[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.tasks[0].attempt").value(0))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -172,6 +176,34 @@ class WorkflowApiIntegrationTest {
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/workflows/{id}/runs", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsUnknownAndEmptyWorkflowsAndAllowsMissingDependsOn() throws Exception {
+        WorkflowDefinition unknown = new WorkflowDefinition("unknown-" + UUID.randomUUID(), List.of(
+                new WorkflowStep("a", "not_registered")));
+        mockMvc.perform(post("/workflows")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(unknown)))
+                .andExpect(status().isBadRequest());
+
+        WorkflowDefinition empty = new WorkflowDefinition("empty-" + UUID.randomUUID(), List.of());
+        mockMvc.perform(post("/workflows")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(empty)))
+                .andExpect(status().isBadRequest());
+
+        String body = """
+                {"name":"missing-deps-%s","steps":[{"key":"a","handler":"log"}]}
+                """.formatted(UUID.randomUUID());
+        String response = mockMvc.perform(post("/workflows")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID definitionId = objectMapper.readValue(response, IdResponse.class).id();
+        mockMvc.perform(post("/workflows/{id}/runs", definitionId))
+                .andExpect(status().isCreated());
     }
 
     private UUID createDefinition(WorkflowDefinition definition) throws Exception {
@@ -188,7 +220,7 @@ class WorkflowApiIntegrationTest {
     private WorkflowDefinition orderWorkflow(String name) {
         return new WorkflowDefinition(name, List.of(
                 new WorkflowStep("stock", "log"),
-                new WorkflowStep("payment", "mock_payment"),
+                new WorkflowStep("payment", "sleep"),
                 new WorkflowStep("email", "log", List.of("stock", "payment"))));
     }
 }

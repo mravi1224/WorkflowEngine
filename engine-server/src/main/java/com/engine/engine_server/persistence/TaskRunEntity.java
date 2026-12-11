@@ -2,6 +2,8 @@ package com.engine.engine_server.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -14,6 +16,7 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import com.engine.engine_server.engine.TaskStatus;
 
 @Entity
 @Table(name = "task_run")
@@ -41,8 +44,9 @@ public class TaskRunEntity {
     @Column(columnDefinition = "jsonb")
     private Map<String, Object> output;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "text")
-    private String status;
+    private TaskStatus status;
 
     @Column(nullable = false)
     private Integer attempt = 0;
@@ -126,11 +130,11 @@ public class TaskRunEntity {
         this.output = output;
     }
 
-    public String getStatus() {
+    public TaskStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(TaskStatus status) {
         this.status = status;
     }
 
