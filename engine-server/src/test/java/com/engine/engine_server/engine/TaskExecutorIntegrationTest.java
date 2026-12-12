@@ -4,6 +4,7 @@ import com.engine.engine_server.api.WorkflowService;
 import com.engine.engine_server.handler.TaskContext;
 import com.engine.engine_server.handler.TaskHandler;
 import com.engine.engine_server.persistence.TaskEventRepository;
+import com.engine.engine_server.persistence.TaskClaimRepository.ClaimedTask;
 import com.engine.engine_server.persistence.TaskRunEntity;
 import com.engine.engine_server.persistence.TaskRunRepository;
 import com.engine.engine_server.persistence.WorkflowRunEntity;
@@ -114,10 +115,10 @@ class TaskExecutorIntegrationTest {
     void staleSuccessIsIgnoredAndOwnedSuccessCompletes() {
         UUID runId = createRun("late-" + UUID.randomUUID(),
                 List.of(new WorkflowStep("a", "log")));
-        TaskExecutor.ClaimedTask claimed = taskExecutor.claimNext();
+        ClaimedTask claimed = taskExecutor.claimNext();
         assertThat(claimed).isNotNull();
 
-        TaskExecutor.ClaimedTask stale = new TaskExecutor.ClaimedTask(
+        ClaimedTask stale = new ClaimedTask(
                 claimed.taskId(), claimed.runId(), claimed.stepKey(), claimed.handler(),
                 claimed.attempt() + 1);
         taskExecutor.completeSuccess(stale, Map.of("late", true));
