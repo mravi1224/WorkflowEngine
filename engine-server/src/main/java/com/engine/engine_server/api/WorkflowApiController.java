@@ -6,6 +6,7 @@ import com.engine.engine_server.api.ApiResponses.RunSummaryResponse;
 import com.engine.engine_server.engine.WorkflowDefinition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@Profile("!worker")
 public class WorkflowApiController {
 
     private final WorkflowService workflowService;

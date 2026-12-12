@@ -1,0 +1,67 @@
+package com.engine.engine_server.persistence;
+
+import com.engine.engine_server.engine.TaskStatus;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+@Profile("!api")
+public class TaskClaimRepository {
+    public record ClaimedTask(
+            UUID taskId,
+            UUID runId,
+            String stepKey,
+            String handler,
+            int attempt) {
+    }
+
+    private final NamedParameterJdbcTemplate jdbcTemplate;
+
+    public TaskClaimRepository(NamedParameterJdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    /**
+     * Participates in the caller's surrounding TransactionTemplate transaction.
+     * It neither starts nor commits a transaction.
+     */
+    public Optional<ClaimedTask> claimNext(String workerId, int leaseSeconds) {
+        String sql = """
+                update task_run
+                set status = :running,
+                    lease_owner = :worker,
+                    lease_until = now() + make_interval(secs => :leaseSeconds),
+                    started_at = now(),
+                    attempt = attempt + 1
+                where id = (
+                  select id from task_run
+                  where status = :ready and next_run_at <= now()
+                  order by next_run_at, id
+                  for update skip locked
+                  limit 1
+                )
+                returning id, run_id, step_key, handler, attempt
+                """;
+        Map<String, Object> parameters = Map.of(
+                "ready", TaskStatus.READY.name(),
+                "running", TaskStatus.RUNNING.name(),
+                "worker", workerId,
+                "leaseSeconds", (double) leaseSeconds);
+        return jdbcTemplate.query(sql, parameters, resultSet -> {
+            if (!resultSet.next()) {
+                return Optional.empty();
+            }
+            return Optional.of(new ClaimedTask(
+                    resultSet.getObject("id", UUID.class),
+                    resultSet.getObject("run_id", UUID.class),
+                    resultSet.getString("step_key"),
+                    resultSet.getString("handler"),
+                    resultSet.getInt("attempt")));
+        });
+    }
+}

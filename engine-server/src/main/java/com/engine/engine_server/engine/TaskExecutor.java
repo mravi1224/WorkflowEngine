@@ -7,19 +7,25 @@ import com.engine.engine_server.persistence.TaskEventEntity;
 import com.engine.engine_server.persistence.TaskEventRepository;
 import com.engine.engine_server.persistence.TaskRunEntity;
 import com.engine.engine_server.persistence.TaskRunRepository;
+import com.engine.engine_server.persistence.TaskClaimRepository;
+import com.engine.engine_server.persistence.TaskClaimRepository.ClaimedTask;
 import com.engine.engine_server.persistence.WorkflowRunEntity;
 import com.engine.engine_server.persistence.WorkflowRunRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
+@Profile("!api")
 public class TaskExecutor {
     private static final Logger log = LoggerFactory.getLogger(TaskExecutor.class);
     private final TaskRunRepository taskRunRepository;
@@ -27,10 +33,10 @@ public class TaskExecutor {
     private final TaskEventRepository eventRepository;
     private final HandlerRegistry handlerRegistry;
     private final RunProgression runProgression;
+    private final TaskClaimRepository taskClaimRepository;
+    private final WorkerIdentity workerIdentity;
+    private final int leaseSeconds;
     private final TransactionTemplate transactionTemplate;
-
-    public record ClaimedTask(UUID taskId, UUID runId, String stepKey, String handler, int attempt) {
-    }
 
     public TaskExecutor(
             TaskRunRepository taskRunRepository,
@@ -38,44 +44,45 @@ public class TaskExecutor {
             TaskEventRepository eventRepository,
             HandlerRegistry handlerRegistry,
             RunProgression runProgression,
-            PlatformTransactionManager transactionManager) {
+            TaskClaimRepository taskClaimRepository,
+            WorkerIdentity workerIdentity,
+            PlatformTransactionManager transactionManager,
+            @Value("${engine.worker.lease-seconds:30}") int leaseSeconds) {
         this.taskRunRepository = taskRunRepository;
         this.runRepository = runRepository;
         this.eventRepository = eventRepository;
         this.handlerRegistry = handlerRegistry;
         this.runProgression = runProgression;
+        this.taskClaimRepository = taskClaimRepository;
+        this.workerIdentity = workerIdentity;
+        this.leaseSeconds = leaseSeconds;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     public ClaimedTask claimNext() {
+        return claimNext(workerIdentity.id());
+    }
+
+    ClaimedTask claimNext(String workerId) {
         return transactionTemplate.execute(status -> {
-            TaskRunEntity task = taskRunRepository
-                    .findFirstByStatusAndNextRunAtLessThanEqualOrderByNextRunAtAscIdAsc(
-                            TaskStatus.READY, Instant.now());
-            if (task == null) {
+            Optional<ClaimedTask> claimed = taskClaimRepository.claimNext(workerId, leaseSeconds);
+            if (claimed.isEmpty()) {
                 return null;
             }
-            // TEMPORARY. Safe only because exactly one process runs. Replaced in Step 2 by the SKIP LOCKED claim.
-            task.setStatus(TaskStatus.RUNNING);
-            task.setAttempt(task.getAttempt() + 1);
-            task.setStartedAt(Instant.now());
-            taskRunRepository.save(task);
-
-            TaskEventEntity event = newEvent(
-                    task.getRun().getId(), task.getId(), EventType.TASK_CLAIMED);
-            event.setAttempt(task.getAttempt());
+            ClaimedTask task = claimed.get();
+            TaskEventEntity event = newEvent(task.runId(), task.taskId(), EventType.TASK_CLAIMED);
+            event.setAttempt(task.attempt());
             eventRepository.save(event);
-            return new ClaimedTask(
-                    task.getId(),
-                    task.getRun().getId(),
-                    task.getStepKey(),
-                    task.getHandler(),
-                    task.getAttempt());
+            return task;
         });
     }
 
     public boolean executeNextTask() {
-        ClaimedTask claimed = claimNext();
+        return executeNextTask(workerIdentity.id());
+    }
+
+    boolean executeNextTask(String workerId) {
+        ClaimedTask claimed = claimNext(workerId);
         if (claimed == null) {
             return false;
         }
@@ -120,6 +127,7 @@ public class TaskExecutor {
             task.setStatus(TaskStatus.SUCCEEDED);
             task.setOutput(output);
             task.setLastError(null);
+            task.setLeaseUntil(null);
             taskRunRepository.save(task);
 
             TaskEventEntity event = newEvent(
@@ -151,6 +159,7 @@ public class TaskExecutor {
             }
             task.setStatus(TaskStatus.DEAD);
             task.setLastError(message);
+            task.setLeaseUntil(null);
             taskRunRepository.save(task);
             eventRepository.save(newEventWithAttempt(
                     run.getId(), task.getId(), EventType.TASK_FAILED, claimed.attempt()));
