@@ -15,7 +15,7 @@ Split the existing application into `api` and `worker` Spring profiles while ret
 
 ## Files added
 
-- `engine-server/src/main/java/com/engine/engine_server/engine/WorkerIdentity.java`: per-process worker id.
+- `engine-server/src/main/java/com/engine/engine_server/worker/WorkerIdentity.java`: per-process worker id.
 - `engine-server/src/main/java/com/engine/engine_server/config/RoleStartupLogger.java`: API and worker startup log lines.
 - `engine-server/src/main/resources/application-api.properties`: API-only placeholder settings.
 - `engine-server/src/main/resources/application-worker.properties`: headless worker setting.
@@ -30,9 +30,9 @@ Split the existing application into `api` and `worker` Spring profiles while ret
 - `engine-server/src/main/java/com/engine/engine_server/api/WorkflowApiController.java`: added `@Profile("!worker")`.
 - `engine-server/src/main/java/com/engine/engine_server/api/ApiExceptionHandler.java`: added `@Profile("!worker")`.
 - `engine-server/src/main/java/com/engine/engine_server/api/WorkflowService.java`: added `@Profile("!worker")`.
-- `engine-server/src/main/java/com/engine/engine_server/engine/TaskExecutor.java`: added `@Profile("!api")`.
-- `engine-server/src/main/java/com/engine/engine_server/engine/TaskExecutionScheduler.java`: added `@Profile("!api")`.
-- `engine-server/src/main/java/com/engine/engine_server/config/SchedulingConfig.java`: limited scheduling to `!api`.
+- `engine-server/src/main/java/com/engine/engine_server/worker/TaskExecutor.java`: added `@Profile("!api")`.
+- `engine-server/src/main/java/com/engine/engine_server/worker/TaskExecutionScheduler.java`: added `@Profile("!api")`.
+- `engine-server/src/main/java/com/engine/engine_server/worker/SchedulingConfig.java`: limited scheduling to `!api`.
 - `engine-server/src/main/resources/application.properties`: lease, shutdown, and lifecycle settings.
 - `docs/PROGRESS.md`: Step 2 role progress.
 

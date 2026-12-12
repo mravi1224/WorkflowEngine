@@ -1,6 +1,6 @@
 package com.engine.engine_server;
 
-import com.engine.engine_server.engine.WorkerIdentity;
+import com.engine.engine_server.worker.WorkerIdentity;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;

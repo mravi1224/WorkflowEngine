@@ -1,4 +1,4 @@
-package com.engine.engine_server.config;
+package com.engine.engine_server.worker;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;

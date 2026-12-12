@@ -2,8 +2,8 @@ package com.engine.engine_server.role;
 
 import com.engine.engine_server.api.WorkflowApiController;
 import com.engine.engine_server.api.WorkflowService;
-import com.engine.engine_server.engine.TaskExecutor;
-import com.engine.engine_server.engine.WorkerIdentity;
+import com.engine.engine_server.worker.TaskExecutor;
+import com.engine.engine_server.worker.WorkerIdentity;
 import com.engine.engine_server.handler.HandlerRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

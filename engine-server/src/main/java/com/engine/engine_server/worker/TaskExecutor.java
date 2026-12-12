@@ -1,5 +1,9 @@
-package com.engine.engine_server.engine;
+package com.engine.engine_server.worker;
 
+import com.engine.engine_server.engine.EventType;
+import com.engine.engine_server.engine.RunProgression;
+import com.engine.engine_server.engine.RunStatus;
+import com.engine.engine_server.engine.TaskStatus;
 import com.engine.engine_server.handler.HandlerRegistry;
 import com.engine.engine_server.handler.TaskContext;
 import com.engine.engine_server.handler.TaskHandler;
@@ -7,8 +11,7 @@ import com.engine.engine_server.persistence.TaskEventEntity;
 import com.engine.engine_server.persistence.TaskEventRepository;
 import com.engine.engine_server.persistence.TaskRunEntity;
 import com.engine.engine_server.persistence.TaskRunRepository;
-import com.engine.engine_server.persistence.TaskClaimRepository;
-import com.engine.engine_server.persistence.TaskClaimRepository.ClaimedTask;
+import com.engine.engine_server.worker.TaskClaimRepository.ClaimedTask;
 import com.engine.engine_server.persistence.WorkflowRunEntity;
 import com.engine.engine_server.persistence.WorkflowRunRepository;
 import org.springframework.beans.factory.annotation.Value;

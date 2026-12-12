@@ -38,10 +38,10 @@ Plan:
 - `engine-server/src/main/java/com/engine/engine_server/engine/TaskStatus.java`: persisted task states.
 - `engine-server/src/main/java/com/engine/engine_server/engine/RunStatus.java`: persisted run states.
 - `engine-server/src/main/java/com/engine/engine_server/engine/EventType.java`: persisted event types.
-- `engine-server/src/main/java/com/engine/engine_server/engine/TaskExecutor.java`: claim, execute, success and failure logic.
+- `engine-server/src/main/java/com/engine/engine_server/worker/TaskExecutor.java`: claim, execute, success and failure logic.
 - `engine-server/src/main/java/com/engine/engine_server/engine/RunProgression.java`: child promotion and run completion logic.
-- `engine-server/src/main/java/com/engine/engine_server/engine/TaskExecutionScheduler.java`: fixed-delay execution loop.
-- `engine-server/src/main/java/com/engine/engine_server/config/SchedulingConfig.java`: scheduling enablement.
+- `engine-server/src/main/java/com/engine/engine_server/worker/TaskExecutionScheduler.java`: fixed-delay execution loop.
+- `engine-server/src/main/java/com/engine/engine_server/worker/SchedulingConfig.java`: scheduling enablement.
 - `engine-server/src/main/java/com/engine/engine_server/api/ConflictException.java`: HTTP 409 conflict exception.
 - `engine-server/src/test/java/com/engine/engine_server/handler/HandlerRegistryAndHandlerTests.java`: handler and registry tests.
 - `engine-server/src/test/java/com/engine/engine_server/engine/TaskExecutorIntegrationTest.java`: PostgreSQL executor tests.

@@ -1,6 +1,5 @@
-package com.engine.engine_server.config;
+package com.engine.engine_server.worker;
 
-import com.engine.engine_server.engine.WorkerIdentity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

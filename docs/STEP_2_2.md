@@ -15,15 +15,15 @@ Replace the process-local READY task claim with one PostgreSQL `FOR UPDATE SKIP 
 
 ## Files added
 
-- `engine-server/src/main/java/com/engine/engine_server/persistence/TaskClaimRepository.java`: atomic claim repository and returned task record.
-- `engine-server/src/test/java/com/engine/engine_server/engine/TaskClaimIntegrationTest.java`: claim and concurrency integration tests.
+- `engine-server/src/main/java/com/engine/engine_server/worker/TaskClaimRepository.java`: atomic claim repository and returned task record.
+- `engine-server/src/test/java/com/engine/engine_server/worker/TaskClaimIntegrationTest.java`: claim and concurrency integration tests.
 - `scripts/run-api.sh`: packaged API-role launcher.
 - `scripts/run-worker.sh`: packaged worker-role launcher.
 - `docs/STEP_2_2.md`: this implementation journal.
 
 ## Files updated
 
-- `engine-server/src/main/java/com/engine/engine_server/engine/TaskExecutor.java`: atomic claim, same-transaction event, worker identity, lease property, and completion lease clearing.
+- `engine-server/src/main/java/com/engine/engine_server/worker/TaskExecutor.java`: atomic claim, same-transaction event, worker identity, lease property, and completion lease clearing.
 - `engine-server/src/main/resources/application.properties`: `engine.worker.lease-seconds=30`.
 - `engine-server/src/test/java/com/engine/engine_server/engine/TaskExecutorIntegrationTest.java`: updated stale claim record type.
 - `README.md`: API and worker role commands.
