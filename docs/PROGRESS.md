@@ -1,7 +1,7 @@
 # Progress
 
 Current step: Steps 2.1 and 2.2 complete. Next is Step 2.3.
-Last working commit: 1a37ad7
+Last working commit: a4bb475
 
 ## Done
 
