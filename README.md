@@ -18,3 +18,8 @@ mvn -f engine-server/pom.xml -DskipTests package
 JAR=engine-server/target/engine-server-0.0.1-SNAPSHOT.jar JAVA_OPTS=-Xmx256m ./scripts/run-api.sh
 JAR=engine-server/target/engine-server-0.0.1-SNAPSHOT.jar JAVA_OPTS=-Xmx256m ./scripts/run-worker.sh
 ```
+
+Worker lease settings:
+
+- `engine.worker.lease-seconds` (default `30`)
+- `engine.worker.heartbeat-seconds` (default `10`)

@@ -121,15 +121,15 @@ class TaskExecutorIntegrationTest {
 
         ClaimedTask stale = new ClaimedTask(
                 claimed.taskId(), claimed.runId(), claimed.stepKey(), claimed.handler(),
-                claimed.attempt() + 1);
-        taskExecutor.completeSuccess(stale, Map.of("late", true));
+                claimed.attempt() + 1, claimed.leaseOwner());
+        assertThat(taskExecutor.completeSuccess(stale, Map.of("late", true))).isFalse();
 
         assertThat(task(claimed.taskId()).getStatus()).isEqualTo(TaskStatus.RUNNING);
         assertThat(eventRepository.findAllByRunIdOrderByIdAsc(runId))
                 .filteredOn(event -> event.getType() == EventType.TASK_SUCCEEDED)
                 .isEmpty();
 
-        taskExecutor.completeSuccess(claimed, Map.of("late", false));
+        assertThat(taskExecutor.completeSuccess(claimed, Map.of("late", false))).isTrue();
         assertThat(task(claimed.taskId()).getStatus()).isEqualTo(TaskStatus.SUCCEEDED);
     }
 

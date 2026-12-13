@@ -17,7 +17,8 @@ public class TaskClaimRepository {
             UUID runId,
             String stepKey,
             String handler,
-            int attempt) {
+            int attempt,
+            String leaseOwner) {
     }
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
@@ -45,7 +46,7 @@ public class TaskClaimRepository {
                   for update skip locked
                   limit 1
                 )
-                returning id, run_id, step_key, handler, attempt
+                returning id, run_id, step_key, handler, attempt, lease_owner
                 """;
         Map<String, Object> parameters = Map.of(
                 "ready", TaskStatus.READY.name(),
@@ -61,7 +62,25 @@ public class TaskClaimRepository {
                     resultSet.getObject("run_id", UUID.class),
                     resultSet.getString("step_key"),
                     resultSet.getString("handler"),
-                    resultSet.getInt("attempt")));
+                    resultSet.getInt("attempt"),
+                    resultSet.getString("lease_owner")));
         });
+    }
+
+    public boolean renewLease(UUID taskId, String leaseOwner, int attempt, int leaseSeconds) {
+        String sql = """
+                update task_run
+                set lease_until = now() + make_interval(secs => :leaseSeconds)
+                where id = :id and status = :running
+                  and lease_owner = :owner and attempt = :attempt
+                  and now() < started_at + make_interval(secs => timeout_seconds)
+                """;
+        Map<String, Object> parameters = Map.of(
+                "id", taskId,
+                "running", TaskStatus.RUNNING.name(),
+                "owner", leaseOwner,
+                "attempt", attempt,
+                "leaseSeconds", (double) leaseSeconds);
+        return jdbcTemplate.update(sql, parameters) == 1;
     }
 }

@@ -38,6 +38,7 @@ public class TaskExecutor {
     private final RunProgression runProgression;
     private final TaskClaimRepository taskClaimRepository;
     private final WorkerIdentity workerIdentity;
+    private final HeartbeatService heartbeatService;
     private final int leaseSeconds;
     private final TransactionTemplate transactionTemplate;
 
@@ -49,6 +50,7 @@ public class TaskExecutor {
             RunProgression runProgression,
             TaskClaimRepository taskClaimRepository,
             WorkerIdentity workerIdentity,
+            HeartbeatService heartbeatService,
             PlatformTransactionManager transactionManager,
             @Value("${engine.worker.lease-seconds:30}") int leaseSeconds) {
         this.taskRunRepository = taskRunRepository;
@@ -58,6 +60,7 @@ public class TaskExecutor {
         this.runProgression = runProgression;
         this.taskClaimRepository = taskClaimRepository;
         this.workerIdentity = workerIdentity;
+        this.heartbeatService = heartbeatService;
         this.leaseSeconds = leaseSeconds;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
@@ -90,7 +93,9 @@ public class TaskExecutor {
             return false;
         }
 
-        Map<String, Object> output;
+        TaskHeartbeat heartbeat = heartbeatService.start(claimed);
+        Map<String, Object> output = null;
+        Exception failure = null;
         try {
             TaskHandler handler = handlerRegistry.find(claimed.handler()).orElseThrow(
                     () -> new IllegalArgumentException(
@@ -98,14 +103,27 @@ public class TaskExecutor {
             output = handler.execute(new TaskContext(
                     claimed.taskId(), claimed.runId(), claimed.stepKey(), claimed.attempt()));
         } catch (Exception exception) {
-            log.warn("Task execution failed: task={} step={} handler={} attempt={}",
-                    claimed.taskId(), claimed.stepKey(), claimed.handler(), claimed.attempt(),
-                    exception);
-            completeFailure(claimed, exception);
+            failure = exception;
+        } finally {
+            heartbeat.stop();
+        }
+
+        if (heartbeat.isLost()) {
+            Thread.interrupted();
+            log.warn("Lost task={} step={} handler={} attempt={} reason={}; result discarded",
+                    claimed.taskId(), claimed.stepKey(), claimed.handler(),
+                    claimed.attempt(), heartbeat.lostReason());
             return true;
         }
 
-        completeSuccess(claimed, output);
+        if (failure != null) {
+            log.warn("Task execution failed: task={} step={} handler={} attempt={}",
+                    claimed.taskId(), claimed.stepKey(), claimed.handler(), claimed.attempt(),
+                    failure);
+            completeFailure(claimed, failure);
+        } else {
+            completeSuccess(claimed, output);
+        }
         return true;
     }
 
@@ -117,16 +135,20 @@ public class TaskExecutor {
         return ran;
     }
 
-    public void completeSuccess(ClaimedTask claimed, Map<String, Object> output) {
-        transactionTemplate.executeWithoutResult(status -> {
+    public boolean completeSuccess(ClaimedTask claimed, Map<String, Object> output) {
+        return Boolean.TRUE.equals(transactionTemplate.execute(status -> {
+            // Lock order: workflow run first, then task row. The reaper must use the same order.
             WorkflowRunEntity run = runRepository.findLockedById(claimed.runId())
                     .orElseThrow();
-            TaskRunEntity task = taskRunRepository.findById(claimed.taskId()).orElseThrow();
-            if (!owns(task, claimed)) {
-                log.warn("Ignoring stale success for task={} attempt={}",
-                        claimed.taskId(), claimed.attempt());
-                return;
+            Optional<TaskRunEntity> owned = taskRunRepository.findOwnedForUpdate(
+                    claimed.taskId(), TaskStatus.RUNNING,
+                    claimed.leaseOwner(), claimed.attempt());
+            if (owned.isEmpty()) {
+                log.warn("Ignoring stale success task={} attempt={} owner={}",
+                        claimed.taskId(), claimed.attempt(), claimed.leaseOwner());
+                return false;
             }
+            TaskRunEntity task = owned.get();
             task.setStatus(TaskStatus.SUCCEEDED);
             task.setOutput(output);
             task.setLastError(null);
@@ -141,19 +163,24 @@ public class TaskExecutor {
             if (run.getStatus() == RunStatus.RUNNING) {
                 runProgression.promoteChildrenAndFinishRun(run);
             }
-        });
+            return true;
+        }));
     }
 
-    public void completeFailure(ClaimedTask claimed, Exception exception) {
-        transactionTemplate.executeWithoutResult(status -> {
+    public boolean completeFailure(ClaimedTask claimed, Exception exception) {
+        return Boolean.TRUE.equals(transactionTemplate.execute(status -> {
+            // Lock order: workflow run first, then task row. The reaper must use the same order.
             WorkflowRunEntity run = runRepository.findLockedById(claimed.runId())
                     .orElseThrow();
-            TaskRunEntity task = taskRunRepository.findById(claimed.taskId()).orElseThrow();
-            if (!owns(task, claimed)) {
-                log.warn("Ignoring stale failure for task={} attempt={}",
-                        claimed.taskId(), claimed.attempt());
-                return;
+            Optional<TaskRunEntity> owned = taskRunRepository.findOwnedForUpdate(
+                    claimed.taskId(), TaskStatus.RUNNING,
+                    claimed.leaseOwner(), claimed.attempt());
+            if (owned.isEmpty()) {
+                log.warn("Ignoring stale failure task={} attempt={} owner={}",
+                        claimed.taskId(), claimed.attempt(), claimed.leaseOwner());
+                return false;
             }
+            TaskRunEntity task = owned.get();
 
             String message = exception.getClass().getName() + ": "
                     + (exception.getMessage() == null ? "" : exception.getMessage());
@@ -184,12 +211,8 @@ public class TaskExecutor {
                             run.getId(), remaining.getId(), EventType.TASK_SKIPPED, null));
                 }
             }
-        });
-    }
-
-    private boolean owns(TaskRunEntity task, ClaimedTask claimed) {
-        return task.getStatus() == TaskStatus.RUNNING
-                && task.getAttempt() == claimed.attempt();
+            return true;
+        }));
     }
 
     private TaskEventEntity newEvent(UUID runId, UUID taskId, EventType type) {
