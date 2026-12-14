@@ -118,7 +118,7 @@ class GuardedCompletionIntegrationTest {
         assertThat(taskExecutor.completeSuccess(promoted, Map.of("ok", true))).isTrue();
 
         UUID failureRun = createRun("guard-valid-failure-" + UUID.randomUUID(),
-                List.of(new WorkflowStep("a", "log"),
+                List.of(new WorkflowStep("a", "log", List.of(), 1),
                         new WorkflowStep("b", "log", List.of("a"))));
         ClaimedTask failure = taskExecutor.claimNext("failure-worker");
         assertThat(taskExecutor.completeFailure(failure, new IllegalStateException("expected"))).isTrue();

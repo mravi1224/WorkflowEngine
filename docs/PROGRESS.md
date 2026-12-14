@@ -1,6 +1,6 @@
 # Progress
 
-Current step: Step 2 complete (2.1, 2.2, 2.3). Next is Step 3.
+Current step: Step 3.1 complete. Next is Step 3.2.
 Last working commit: `8f467e3` (Step 2.3 implementation is complete in the worktree and awaiting the user's local commit)
 
 ## Done
@@ -34,18 +34,21 @@ Last working commit: `8f467e3` (Step 2.3 implementation is complete in the workt
 - Implemented Step 2.3 heartbeats and owner-and-attempt guarded completion.
 - Ran the complete Maven suite: 45 tests, 0 failures, 0 errors.
 - Repeated the 200-task concurrency test five times with 0 failures each.
+- Implemented Step 3.1 retries, exponential backoff, terminal `DEAD` handling, `RUN_FAILED`, and `TASK_SKIPPED` cascade behavior.
+- Ran the complete Maven suite: 49 tests, 0 failures, 0 errors.
+- Ran the existing 200-task, eight-worker PostgreSQL concurrency test successfully.
 
 ## In progress (file and what is left)
 
-- None. Step 1.4 is complete.
+- None. Step 3.1 is complete.
 
 ## Known bugs
 
 - The repository Maven wrapper is incomplete because `.mvn/wrapper/maven-wrapper.properties` is absent; system Maven was used successfully for verification.
 - `docs/GUIDE.md` is absent; the guide source of truth currently remains at repository root `GUIDE.md`.
-- A task left RUNNING by a crash stays RUNNING until the Step 3 reaper.
+- A task left RUNNING by a crash stays RUNNING until the Step 3.2 reaper.
 - `timeout_seconds` stops renewal and interrupts the handler, but does not mark the task failed or retry it.
-- There are no retries or backoff.
+- Manual retry is not implemented yet.
 - `PackageRulesTest` is absent locally.
 - `docs/REFACTOR_WORKER_PACKAGE.md` is absent locally.
 - The "Package layout" block is absent from `GUIDE.md`; the guide is at repository root `GUIDE.md`, not `docs/GUIDE.md`.
@@ -76,10 +79,13 @@ Last working commit: `8f467e3` (Step 2.3 implementation is complete in the workt
 - Lock a heartbeat handle for stop-versus-lost/interrupt transitions, preventing a late interrupt after `stop()` returns.
 - Discard a lost task's result and write no state or event; stale completions are rejected before mutation.
 - Guard completion by locking the run row, then the task row with status RUNNING plus matching owner and attempt.
+- Schedule retries with PostgreSQL `now()` and a DB-calculated `next_run_at` to keep gating aligned with the claim query.
+- Use `ThreadLocalRandom` for 0-2000 ms jitter and clamp the exponential exponent at 10 to prevent overflow.
+- Treat the first exhausted attempt as `DEAD`; only cascade `PENDING` and `READY` siblings, never the terminal task itself.
 
 ## Next task
 
-- Step 3 in the guide's order: add the reaper every 5 seconds, use run-row-first then task-row locking, recheck the lease, retry or mark DEAD, add backoff `min(5 × 2^(attempt − 1), 300)` plus 0–2 seconds, enforce `max_attempts`, handle timeout, DEAD and SKIPPED states and manual retry, add the `flaky` and `mock_payment` handlers, and add `GET /runs/{id}/events`. Step 3 touches `TaskClaimRepository`, `TaskExecutor`, `TaskRunRepository`, `WorkflowRunRepository`, and `RunProgression`.
+- Step 3.2 (Stale-lease reaper every 5 seconds in the `api` profile + timeout failure handling). Run-row-first locking and lease recheck remain required. Do not add manual retry, handlers, or events endpoint in this step.
 
 Milestones:
 - [x] Step 0: project runs and connects to the database
@@ -88,5 +94,6 @@ Milestones:
 - [x] Step 2.2: atomic SKIP LOCKED claim and leases
 - [x] Step 2.3: heartbeats and owner-and-attempt guarded completion
 - [x] Step 2: three workers pass the 100-task test
-- Step 3: all failure cases pass
+- [x] Step 3.1: retries, backoff, DEAD, SKIPPED, and run FAILED
+- Step 3.2: stale-lease reaper and timeout failure handling
 - Step 4: deployed with demo and README

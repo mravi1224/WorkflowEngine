@@ -91,7 +91,7 @@ class TaskExecutorIntegrationTest {
     void failureMarksDeadSkipsChildrenAndFailsRun() {
         UUID runId = createRun("failure-" + UUID.randomUUID(), List.of(
                 new WorkflowStep("a", "log"),
-                new WorkflowStep("b", "fail", List.of("a")),
+                new WorkflowStep("b", "fail", List.of("a"), 1),
                 new WorkflowStep("c", "log", List.of("b"))));
 
         assertThat(taskExecutor.executeNextTask()).isTrue();

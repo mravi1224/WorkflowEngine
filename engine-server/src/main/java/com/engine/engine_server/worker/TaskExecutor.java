@@ -182,33 +182,64 @@ public class TaskExecutor {
             }
             TaskRunEntity task = owned.get();
 
-            String message = exception.getClass().getName() + ": "
-                    + (exception.getMessage() == null ? "" : exception.getMessage());
+            String message = exception.getMessage() != null
+                    ? exception.getMessage()
+                    : exception.getClass().getSimpleName();
             if (message.length() > 2000) {
                 message = message.substring(0, 2000);
             }
-            task.setStatus(TaskStatus.DEAD);
-            task.setLastError(message);
-            task.setLeaseUntil(null);
-            taskRunRepository.save(task);
-            eventRepository.save(newEventWithAttempt(
-                    run.getId(), task.getId(), EventType.TASK_FAILED, claimed.attempt()));
-            eventRepository.save(newEventWithAttempt(
-                    run.getId(), task.getId(), EventType.TASK_DEAD, claimed.attempt()));
 
-            // TEMPORARY. Ignores max_attempts. Step 3 replaces this with retries, backoff and DEAD only when attempts are exhausted.
+            task.setLeaseOwner(null);
+            task.setLeaseUntil(null);
+            task.setStartedAt(null);
+            task.setLastError(message);
+
+            TaskEventEntity failedEvent = newEventWithAttempt(
+                    run.getId(), task.getId(), EventType.TASK_FAILED, task.getAttempt());
+            failedEvent.setPayload(Map.of("error", message));
+            eventRepository.save(failedEvent);
+
+            if (task.getAttempt() < task.getMaxAttempts()) {
+                long delayMillis = BackoffCalculator.delayMillis(task.getAttempt());
+                taskRunRepository.save(task);
+
+                taskRunRepository.flush();
+                Instant nextRunAt = taskClaimRepository.scheduleRetry(
+                        task.getId(), message, delayMillis).orElseThrow();
+
+                task.setStatus(TaskStatus.READY);
+                task.setNextRunAt(nextRunAt);
+                taskRunRepository.save(task);
+                failedEvent.setPayload(Map.of(
+                        "error", message,
+                        "retryable", true,
+                        "delayMillis", delayMillis));
+                return true;
+            }
+
+            task.setStatus(TaskStatus.DEAD);
+            taskRunRepository.save(task);
+
+            TaskEventEntity deadEvent = newEventWithAttempt(
+                    run.getId(), task.getId(), EventType.TASK_DEAD, task.getAttempt());
+            deadEvent.setPayload(Map.of("error", message));
+            eventRepository.save(deadEvent);
+
             run.setStatus(RunStatus.FAILED);
             run.setFinishedAt(Instant.now());
+            runRepository.save(run);
             eventRepository.save(newEventWithAttempt(
-                    run.getId(), null, EventType.RUN_FAILED, claimed.attempt()));
+                    run.getId(), null, EventType.RUN_FAILED, null));
 
             for (TaskRunEntity remaining : taskRunRepository.findAllByRun_IdOrderByStepKeyAsc(run.getId())) {
                 if (remaining.getStatus() == TaskStatus.PENDING
                         || remaining.getStatus() == TaskStatus.READY) {
                     remaining.setStatus(TaskStatus.SKIPPED);
                     taskRunRepository.save(remaining);
-                    eventRepository.save(newEventWithAttempt(
-                            run.getId(), remaining.getId(), EventType.TASK_SKIPPED, null));
+                    TaskEventEntity skippedEvent = newEventWithAttempt(
+                            run.getId(), remaining.getId(), EventType.TASK_SKIPPED, null);
+                    skippedEvent.setPayload(Map.of("reason", "run_failed"));
+                    eventRepository.save(skippedEvent);
                 }
             }
             return true;

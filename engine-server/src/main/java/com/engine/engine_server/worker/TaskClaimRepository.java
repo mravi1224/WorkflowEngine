@@ -5,6 +5,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.sql.Timestamp;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,6 +66,32 @@ public class TaskClaimRepository {
                     resultSet.getString("handler"),
                     resultSet.getInt("attempt"),
                     resultSet.getString("lease_owner")));
+        });
+    }
+
+    public Optional<Instant> scheduleRetry(UUID taskId, String errorMessage, long delayMillis) {
+        String sql = """
+                update task_run
+                set status = :ready,
+                    next_run_at = now() + make_interval(secs => :delaySeconds),
+                    lease_owner = null,
+                    lease_until = null,
+                    started_at = null,
+                    last_error = :error
+                where id = :id
+                returning next_run_at
+                """;
+        Map<String, Object> parameters = Map.of(
+                "ready", TaskStatus.READY.name(),
+                "delaySeconds", delayMillis / 1000.0,
+                "error", errorMessage,
+                "id", taskId);
+        return jdbcTemplate.query(sql, parameters, resultSet -> {
+            if (!resultSet.next()) {
+                return Optional.empty();
+            }
+            Timestamp timestamp = resultSet.getTimestamp("next_run_at");
+            return Optional.of(timestamp.toInstant());
         });
     }
 
